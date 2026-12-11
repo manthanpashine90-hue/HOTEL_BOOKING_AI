@@ -1,0 +1,277 @@
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# Machine Learning imports
+from sklearn.model_selection import train_test_split
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    classification_report
+)
+
+# --------------------------------
+# 1. LOAD DATASET
+# --------------------------------
+
+df = pd.read_csv(
+    r"D:\alml project\hotel_bookings.csv\hotel_bookings.csv"
+)
+
+print("Dataset loaded successfully!")
+
+# --------------------------------
+# 2. DATA EXPLORATION
+# --------------------------------
+
+print("\nFirst 5 rows:")
+print(df.head())
+
+print("\nDataset information:")
+df.info()
+
+print("\nStatistical description:")
+print(df.describe())
+
+print("\nDataset shape:")
+print(df.shape)
+
+# --------------------------------
+# 3. MISSING VALUE ANALYSIS
+# --------------------------------
+
+print("\nMissing values:")
+print(df.isnull().sum())
+
+print("\nMissing value percentage:")
+missing_percentage = (df.isnull().sum() / len(df)) * 100
+print(missing_percentage)
+
+# --------------------------------
+# 4. CANCELLATION ANALYSIS
+# --------------------------------
+
+print("\nBooking cancellation count:")
+print(df["is_canceled"].value_counts())
+
+print("\nCancellation percentage:")
+print(df["is_canceled"].value_counts(normalize=True) * 100)
+
+sns.countplot(data=df, x="is_canceled")
+plt.title("Hotel Booking Cancellation")
+plt.xlabel("0 = Not Cancelled, 1 = Cancelled")
+plt.ylabel("Number of Bookings")
+plt.show()
+
+# --------------------------------
+# 5. DUPLICATE ANALYSIS
+# --------------------------------
+
+print("\nDuplicate rows:", df.duplicated().sum())
+
+df = df.drop_duplicates()
+
+print("Shape after removing duplicates:", df.shape)
+
+# --------------------------------
+# 6. SAVE CLEANED DATASET
+# --------------------------------
+
+df.to_csv(
+    r"D:\alml project\hotel_bookings_cleaned.csv",
+    index=False
+)
+
+print("\nCleaned dataset saved!")
+
+# --------------------------------
+# 7. FEATURE SELECTION
+# --------------------------------
+
+# Target variable
+y = df["is_canceled"]
+
+# Input features
+# Remove columns that reveal the final booking outcome
+X = df.drop(
+    columns=[
+        "is_canceled",
+        "reservation_status",
+        "reservation_status_date"
+    ]
+)
+
+print("\nInput features:")
+print(X.head())
+
+print("\nTarget variable:")
+print(y.head())
+
+# --------------------------------
+# 8. TRAIN TEST SPLIT
+# --------------------------------
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+
+print("\nTraining data:", X_train.shape)
+print("Testing data:", X_test.shape)
+
+# --------------------------------
+# 9. IDENTIFY NUMERICAL AND
+#    CATEGORICAL COLUMNS
+# --------------------------------
+
+numerical_columns = X_train.select_dtypes(
+    include=np.number
+).columns
+
+categorical_columns = X_train.select_dtypes(
+    exclude=np.number
+).columns
+
+# --------------------------------
+# 10. NUMERICAL DATA PREPROCESSING
+# --------------------------------
+
+numerical_pipeline = Pipeline(steps=[
+    ("imputer", SimpleImputer(strategy="median")),
+    ("scaler", StandardScaler())
+])
+
+# --------------------------------
+# 11. CATEGORICAL DATA PREPROCESSING
+# --------------------------------
+
+categorical_pipeline = Pipeline(steps=[
+    ("imputer", SimpleImputer(strategy="most_frequent")),
+    ("encoder", OneHotEncoder(handle_unknown="ignore"))
+])
+
+# --------------------------------
+# 12. COMBINE PREPROCESSING
+# --------------------------------
+
+preprocessor = ColumnTransformer(
+    transformers=[
+        ("num", numerical_pipeline, numerical_columns),
+        ("cat", categorical_pipeline, categorical_columns)
+    ]
+)
+
+# --------------------------------
+# 13. CREATE LOGISTIC REGRESSION MODEL
+# --------------------------------
+
+model = Pipeline(steps=[
+    ("preprocessor", preprocessor),
+    ("classifier", LogisticRegression(max_iter=1000))
+])
+
+# --------------------------------
+# 14. TRAIN THE MODEL
+# --------------------------------
+
+print("\nTraining Logistic Regression Model...")
+
+model.fit(X_train, y_train)
+
+print("Model training completed!")
+
+# --------------------------------
+# 15. MAKE PREDICTIONS
+# --------------------------------
+
+y_pred = model.predict(X_test)
+
+print("\nFirst 10 predictions:")
+print(y_pred[:10])
+
+# --------------------------------
+# 16. PREDICT PROBABILITIES
+# --------------------------------
+
+y_probability = model.predict_proba(X_test)
+
+print("\nFirst 10 prediction probabilities:")
+print(y_probability[:10])
+
+# --------------------------------
+# 17. MODEL EVALUATION
+# --------------------------------
+
+accuracy = accuracy_score(y_test, y_pred)
+
+print("\nModel Accuracy:")
+print(accuracy * 100, "%")
+
+print("\nClassification Report:")
+print(classification_report(
+    y_test,
+    y_pred,
+    zero_division=0
+))
+
+# --------------------------------
+# 18. CONFUSION MATRIX
+# --------------------------------
+
+cm = confusion_matrix(y_test, y_pred)
+
+print("\nConfusion Matrix:")
+print(cm)
+
+plt.figure(figsize=(7, 5))
+
+sns.heatmap(
+    cm,
+    annot=True,
+    fmt="d",
+    cmap="Blues",
+    xticklabels=["Not Cancelled", "Cancelled"],
+    yticklabels=["Not Cancelled", "Cancelled"]
+)
+
+plt.title("Logistic Regression Confusion Matrix")
+plt.xlabel("Predicted Values")
+plt.ylabel("Actual Values")
+plt.show()
+
+# --------------------------------
+# 19. ACTUAL VS PREDICTED
+# --------------------------------
+
+results = pd.DataFrame({
+    "Actual": y_test.values,
+    "Predicted": y_pred
+})
+
+print("\nActual vs Predicted:")
+print(results.head(20))
+
+# --------------------------------
+# 20. SAVE PREDICTIONS
+# --------------------------------
+
+results.to_csv(
+    r"D:\alml project\hotel_booking_predictions.csv",
+    index=False
+)
+
+print("\nPredictions saved successfully!")
+
+# input ("Press Enter to exit...")
+def predict():
+    print("Prediction function is working!")
